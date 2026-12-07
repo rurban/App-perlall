@@ -1,5 +1,11 @@
 -*- change-log -*-
 
+0.52    2026-12-07
+        * Support the App::Rad git master (unreleased App::Rad::Parser rewrite)
+          besides the CPAN release, require App::Rad 1.05.
+        * Fix "Not a GLOB reference" from App::Rad git master with perl >= 5.22.
+        * help: ignore command arguments, list all commands.
+
 0.51    2019-12-10
         * build: cperl support
 

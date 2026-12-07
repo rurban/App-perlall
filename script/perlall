@@ -2,8 +2,6 @@
 eval 'exec /usr/local/bin/perl -S $0 ${1+"$@"}'
     if 0; # not running under some shell
 
-# XXX 5.20-24 do not work with App::Rad
-
 #BEGIN {$DB::single=1} # debug into attribute handling
 # TODO:
 #   tee make test with -v (unbuffered IPC::Run or via fork-like callback?)
@@ -31,7 +29,7 @@ eval 'exec /usr/local/bin/perl -S $0 ${1+"$@"}'
 
 use strict;
 use 5.006;
-our $VERSION = '0.51';
+our $VERSION = '0.52';
 use Config;
 use Cwd ();
 use File::Spec ();
@@ -68,6 +66,33 @@ BEGIN { # check platform support: perldoc perlport
 # below dynamically parsed from git tags
 our @main_releases = qw(5.6.2 5.8.4 5.8.5 5.8.8 5.8.9 5.10.1 5.12.5 5.14.4 5.16.3
   5.18.4 5.20.3 5.22.4 5.24.4 5.26.3 5.28.3 5.30.3 5.32.1 5.34.1 5.36.0);
+
+# App::Rad compat: works with CPAN App::Rad 1.05 and the unreleased git master
+# (App::Rad::Parser rewrite, also versioned 1.05).
+#
+# Since perl 5.22 subs may be stored as plain coderefs in the stash.
+# git master dies on them with "Not a GLOB reference".
+sub App::Rad::_get_subs_from {
+  my $package = shift || 'main';
+  no strict 'refs';
+  my %subs;
+  for my $name (keys %{"${package}::"}) {
+    $subs{$name} = \&{"${package}::$name"} if defined &{"${package}::$name"};
+  }
+  return %subs;
+}
+# perlall options are global. git master keeps them per command.
+sub App::Rad::options { $_[0]->{'_options'} ||= {} }
+# git master parses the input in App::Rad::Parser, 1.05 calls $c->_get_input.
+# Returns the invalid command, as App::Rad::run expects it.
+sub App::Rad::Parser::parse_input {
+  my $c = shift;
+  $c->_get_input;
+  my $cmd = $c->cmd;
+  return if $c->is_command($cmd);
+  $c->cmd = '';
+  return (defined $cmd and $cmd ne '') ? $cmd : undef;
+}
 
 push @App::Rad::ISA, 'main';
 our @opts = (
@@ -360,7 +385,8 @@ sub pre_process {
 # getopts overwites the old opts
 sub App::Rad::addopts {
   my $c = shift;
-  my $savopts = $c->options;
+  # getopt overwrites the old opts, git master even in-place
+  my %savopts = %{$c->options};
   my @savargv = @ARGV;
   if ($c->cmd =~ /^make|do/ and $c->cmd ne 'maketest') {
     $c->debug("pass some options verbatim through");
@@ -370,7 +396,7 @@ sub App::Rad::addopts {
     }
   }
   $c->getopt( @_ );
-  $c->options->{$_} = $savopts->{$_} for keys %$savopts; # merge with old opts
+  $c->options->{$_} = $savopts{$_} for keys %savopts; # merge with old opts
   @ARGV = @savargv;
 }
 
@@ -409,7 +435,7 @@ sub App::Rad::_get_input {
   my $parser = new Getopt::Long::Parser;
   $parser->configure( qw(bundling) );
   @ARGV = @options; # getoptions eats @ARGV
-  my $ret = $parser->getoptions($c->{'_options'}, map {$_->[0]} @opts);
+  my $ret = $parser->getoptions($c->options, map {$_->[0]} @opts);
   $c->options->{timeout} = $c->config->{perlall_timeout} unless exists $c->options->{timeout};
   delete $c->options->{timeout} unless $c->options->{timeout};
   $c->debug('received options: ' . join(' ',@options) . ' => '
@@ -1495,7 +1521,7 @@ sub _build {
 	"-Duseshrplib";
     }
   }
-  
+
   $c->_system( $rm, "config.sh") if -f "config.sh";
   $c->debug("config_args: ".join(" ",@conf));
   for my $tryperl ("$bindir/perl", "/usr/local/bin/perl", "/usr/bin/perl") {
@@ -1526,7 +1552,7 @@ sub _build {
 	      #$v =~ s/([^\\]) /$1\\ /g;
 	      push @conf, "-$d$f='$v'";
 	    }
-	  } else { 
+	  } else {
             # avoid the BSDPAN ports hack, we do not want to register our modules with ports
 	    next if $^O =~ /bsd/ and $f eq "ccflags" and $v =~ /APPLLIB_EXP.*BSDPAN/;
             # config options override default options
@@ -2810,6 +2836,7 @@ sub help
 {
   my $c = shift;
   $c->addopts( 'verbose|v' );
+  @{$c->argv} = (); # git master helpstr would list the options of a command arg
   require Pod::Usage;
   return Pod::Usage::pod2usage
     ( { -message => App::Rad::Help::usage() . "\n\n"

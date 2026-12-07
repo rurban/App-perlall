@@ -1,6 +1,10 @@
 package Devel::PatchPerl::Plugin::General;
 use base 'Devel::PatchPerl';
 
+=head1 NAME
+
+Devel::PatchPerl::Plugin::General - general perl build patches
+
 =head1 DESCRIPTION
 
 Plugin for Devel::PatchPerl for general build patches which should

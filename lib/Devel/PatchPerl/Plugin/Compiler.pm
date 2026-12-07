@@ -1,6 +1,10 @@
 package Devel::PatchPerl::Plugin::Compiler;
 use base 'Devel::PatchPerl';
 
+=head1 NAME
+
+Devel::PatchPerl::Plugin::Compiler - patch perl for the B::C perl compiler
+
 =head1 DESCRIPTION
 
 The perl compiler modules L<B::C>, L<B::Bytecode> and L<B::CC> 

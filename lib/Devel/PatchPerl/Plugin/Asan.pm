@@ -1,6 +1,10 @@
 package Devel::PatchPerl::Plugin::Asan;
 use base 'Devel::PatchPerl';
 
+=head1 NAME
+
+Devel::PatchPerl::Plugin::Asan - patch perl for clang AddressSanitizer
+
 =head1 DESCRIPTION
 
 Plugin for Devel::PatchPerl to fix several buffer overflows and use-after-free

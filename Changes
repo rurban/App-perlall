@@ -5,6 +5,8 @@
           besides the CPAN release, require App::Rad 1.05.
         * Fix "Not a GLOB reference" from App::Rad git master with perl >= 5.22.
         * help: ignore command arguments, list all commands.
+        * Add the missing pod NAME sections to the Devel::PatchPerl::Plugin
+          modules, for metacpan indexing (GH #7).
 
 0.51    2019-12-10
         * build: cperl support

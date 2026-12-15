@@ -877,6 +877,16 @@ sub _system1 {
   $c->__system(@_);
 }
 
+# run a cp command, and if it fails retry it with sudo
+sub _cp_sudo {
+  my $c = shift;
+  return 1 if $c->_system1(@_) or $c->options->{dryrun};
+  my $sudo = $c->config->{sudo} || ($^O =~ /cygwin|msys|MSWin32/ ? "" : "sudo");
+  return 0 if !$sudo or !$< or $_[0] =~ /^\Q$sudo\E\b/;
+  warn "cp failed, retry with $sudo\n";
+  @_ == 1 ? $c->_system1("$sudo $_[0]") : $c->_system1($sudo, @_);
+}
+
 sub _check_lock {
   my $lock = Cwd::getcwd()."/perlall.lock";
   if (-f $lock) {
@@ -1870,9 +1880,9 @@ EOP
   elsif (-f "$root/inst-$p$prefix/bin/perl$ps") {
     my @c = ($cp, "$root/inst-$p$prefix/bin/perl$ps","$bindir/perl$p");
     unshift @c, $sudo if $sudo and !-w "$bindir/perl$p";
-    $c->_system1( @c );
+    $c->_cp_sudo( @c );
     if ($^O =~ /^MSWin32|cygwin/) {
-      $c->_system1( "$cp $root/inst-$p$prefix/bin/*.dll $bindir/" );
+      $c->_cp_sudo( "$cp $root/inst-$p$prefix/bin/*.dll $bindir/" );
     }
     # symlink to symbolic name (blead, smoke-me, ...)
     if ($from eq 'blead' and $^O ne 'MSWin32') {
@@ -1887,21 +1897,21 @@ EOP
       # copy all versioned tools
       my $cmd = "$cp $root/inst-$p$prefix/bin/* $bindir/";
       $cmd = "$sudo $cmd" if $sudo and !-w "$bindir/perl$p";
-      $c->_system( $cmd );
+      $c->_cp_sudo( $cmd );
       # move back perl5.x
       $c->_system( 'mv', "$root/inst-$p$prefix/perl$ps", "$root/inst-$p$prefix/bin/perl$ps" );
     } else {
       for (qw(cpan perldoc pod2man perlbug)) {
 	my @c = ($cp, "$root/inst-$p$prefix/bin/$_$ps","$bindir/");
 	unshift @c, $sudo if $sudo and !-w "$bindir/perl$p";
-	$c->_system1( @c );
+	$c->_cp_sudo( @c );
       }
     }
 
     @c = ($cp, "-rf", "$root/inst-$p$prefix/lib", "$prefix/");
     my $lib = $is_cperl ? 'cperl' : 'perl5';
     unshift @c, $sudo if $sudo and !-w "$prefix/lib/$lib/$ps";
-    $c->_system1( @c );
+    $c->_cp_sudo( @c );
 
     if (!$testerr and $srcdir eq "." and -d '.git') {
       $c->_system1( "rm","-rf",".git");

@@ -1617,6 +1617,11 @@ sub _build {
     push @conf, "-Accflags=-Wno-unused-value"; # this belongs into Configure and cflags.SH
     #}
   }
+  # gcc 15 defaults to C23: () prototypes, bool keyword etc. break Configure
+  # probes and the source of older perls
+  if ($c->_older($p,'5.42') and !grep /-std=/, @conf) {
+    push @conf, "-Accflags=-std=gnu17";
+  }
 
   if ($^O ne 'MSWin32') {
     my $sh = $Config{sh};

@@ -1299,10 +1299,11 @@ sub _build {
     } else {
       ($cc) = map /cc=(.*)$/, @{$c->options->{D}};
     }
-    push @{$c->options->{D}}, "optimize='-fno-omit-frame-pointer -gline-tables-only'";
+    push @{$c->options->{D}}, "optimize=-fno-omit-frame-pointer -gline-tables-only";
     if ($suffix =~ /-asan/) {
       $asan = "-fsanitize=address";
-      push @{$c->options->{A}}, "ccflags=$asan";
+      # also ldflags, so the template perl's (e.g. distro hardening) ldflags are not merged
+      push @{$c->options->{A}}, "ccflags=$asan", "ldflags=$asan";
     }
     if ($suffix =~ /-(cps|cpi)/) { # only with a levee clang yet
       my $san = $1;
@@ -1354,17 +1355,17 @@ sub _build {
     if (!-f $from) {
       # try CPAN instead?
       $c->_system1( "wget","-O","perl-$ps.tgz",$from)
-	and $c->_fail("downloading $from failed");
+	or $c->_fail("downloading $from failed");
       $from = "perl-$ps.tgz";
     }
     my @tarx = (($^O eq 'solaris' ? 'gtar' : 'tar'),
 		($from =~ m/\.bz2$/ ? 'xjf' : 'xzf' ));
-    $c->_system1( @tarx, $from) and _fail("extracting the tarball $from failed");
+    $c->_system1( @tarx, $from) or $c->_fail("extracting the tarball $from failed");
     $srcdir = $root."/perl-$ps";
     if (! -d $builddir) {
       # OOPS LOOKS LIKE AN ERROR
       $c->_system("mkdir", $builddir)
-	and $c->_fail("Cannot create $builddir."
+	or $c->_fail("Cannot create $builddir."
 		      ." Check your PERLALL_BUILDROOT in ~/.perlall");
     }
     $c->_system1( "chdir", $root.'/'.$builddir );
@@ -1510,14 +1511,14 @@ sub _build {
   if (grep /-[DA]'ccflags=.*-fsanitize=address/, @conf) {
     my $f = 'ldflags';
     if (!(grep /-[DA]'$f=.*-fsanitize=address/, @conf)) {
-      push @conf, "-A'$f=$asan" . ($^O eq 'darwin' ? "\\ -Wl,-no_pie'" : "'");
+      push @conf, "-A'$f=$asan" . ($^O eq 'darwin' ? " -Wl,-no_pie'" : "'");
     }
     $f = 'lddlflags';
     if (!(grep /-[DA]'$f=.*-fsanitize=address/, @conf)
 	and !(grep /-U'?useshrplib/, @conf)) {
       push @conf,
-        ($^O eq 'darwin' ? "-A'$f=-bundle\\ $asan\\ -Wl,-no_pie'"
-	                 : "-A'$f=-shared\\ $asan'"),
+        ($^O eq 'darwin' ? "-A'$f=-bundle $asan -Wl,-no_pie'"
+	                 : "-A'$f=-shared $asan'"),
 	"-Duseshrplib";
     }
   }

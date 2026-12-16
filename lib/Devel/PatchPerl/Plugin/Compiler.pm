@@ -1,5 +1,6 @@
 package Devel::PatchPerl::Plugin::Compiler;
 use base 'Devel::PatchPerl';
+our $VERSION = '0.54';
 
 =head1 NAME
 
@@ -131,7 +132,11 @@ diff -u ext/B/B.pm.orig ext/B/B.pm
 -    require XSLoader;
 -    XSLoader::load();
 -}
-+$B::VERSION = '1.34_01';
++$B::VERSION
+END
+
+  $patch .= <<'END';
++  = '1.34_01';
 +@B::EXPORT_OK = ();
  
  push @B::EXPORT_OK, (qw(minus_c ppname save_BEGINs

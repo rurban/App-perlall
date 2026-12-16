@@ -1,5 +1,8 @@
 -*- change-log -*-
 
+0.54    2026-12-16
+	* add a $Devel::PatchPerl::Plugin::Compiler::VERSION
+	  The +$B::VERSION = in the patch string confused pause.
 0.53    2026-12-16
         * build: fix Configure symbol detection with -flto (RT #128131): the
           General patch plugin backports the csym probe fix to perl < 5.24.1,

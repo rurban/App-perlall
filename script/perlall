@@ -29,7 +29,7 @@ eval 'exec /usr/local/bin/perl -S $0 ${1+"$@"}'
 
 use strict;
 use 5.006;
-our $VERSION = '0.53';
+our $VERSION = '0.54';
 use Config;
 use Cwd ();
 use File::Spec ();

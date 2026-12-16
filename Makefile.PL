@@ -77,6 +77,25 @@ sub test {
     $s;
 }
 
+sub depend {
+  "
+release : test dist
+	if test \"\$(shell git rev-parse --abbrev-ref HEAD)\" != \"master\" || \\
+           test \"\$(shell git diff --raw)\" != \"\" || \\
+           test \"\$(shell git diff --cached --raw)\" != \"\" ; then \\
+          echo 'You are not on a clean master branch, aborting.'; \\
+          exit 1; \\
+	fi
+	if test \"\$(shell git ls --no-show-signature -n 1 | head -n5 | tail -n1 | cut -c5-11)\" != \"Release\" ; then \\
+            echo 'need git commit with -m Release'; \\
+            exit 1; \\
+	fi
+	-git tag -f \$(VERSION)
+	cpan-upload \$(DISTVNAME).tar\$(SUFFIX)
+	git push
+	git push --tags
+";
+}
 
 # Local Variables:
 #   mode: cperl

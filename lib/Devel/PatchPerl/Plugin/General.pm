@@ -1,5 +1,6 @@
 package Devel::PatchPerl::Plugin::General;
 use base 'Devel::PatchPerl';
+our $VERSION = '0.54';
 
 =head1 NAME
 

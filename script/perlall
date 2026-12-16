@@ -710,13 +710,14 @@ sub _dot_perlall {
 # store alias p if explicitly wished (2nd arg $p),
 # or if only one version was selected. received with no perl prefix
 sub _set_alias {
-  my ($c, $p) = @_;
+  my ($c, $p, $exe) = @_;
+  $exe = 'perl' unless $exe;
   my $f = "$ENV{HOME}/.perlall";
   unless ($p) {
     $p = $c->stash->{perlall}->[0] if @{$c->stash->{perlall}} == 1;
     $c->_dot_perlall($f, $p) if -f $f and $p; # set alias
   } else {
-    $c->_dot_perlall($f, "perl$p") if -f $f and $p; # set alias
+    $c->_dot_perlall($f, "$exe$p") if -f $f and $p; # set alias
   }
   ""
 }
@@ -1879,14 +1880,16 @@ EOP
 
   # XXX on freebsd and windows there's no sudo. well in freebsd ports there is.
   # do we need sudo? check writable
+  # cperl installs bin/cperl5.x and is listed as cperl5.x<suffix>
+  my $exe = $is_cperl ? 'cperl' : 'perl';
   if ($c->_older($p,'5.8.1')) {
     my @c = ( $mv, "$bindir/perl$ps","$bindir/perl$p" );
     unshift @c, $sudo if $sudo and !-w "$bindir/perl$p";
     $c->_system1( @c );
   }
-  elsif (-f "$root/inst-$p$prefix/bin/perl$ps") {
-    my @c = ($cp, "$root/inst-$p$prefix/bin/perl$ps","$bindir/perl$p");
-    unshift @c, $sudo if $sudo and !-w "$bindir/perl$p";
+  elsif (-f "$root/inst-$p$prefix/bin/$exe$ps") {
+    my @c = ($cp, "$root/inst-$p$prefix/bin/$exe$ps","$bindir/$exe$p");
+    unshift @c, $sudo if $sudo and !-w "$bindir/$exe$p";
     $c->_cp_sudo( @c );
     if ($^O =~ /^MSWin32|cygwin/) {
       $c->_cp_sudo( "$cp $root/inst-$p$prefix/bin/*.dll $bindir/" );
@@ -1895,22 +1898,22 @@ EOP
     if ($from eq 'blead' and $^O ne 'MSWin32') {
       my $s = $p;
       $s =~ s/\@.*//;
-      my @c = ('ln', '-sf', "$bindir/perl$p", "$bindir/perl$s\@blead");
-      unshift @c, $sudo if $sudo and !-w "$bindir/perl$p";
+      my @c = ('ln', '-sf', "$bindir/$exe$p", "$bindir/$exe$s\@blead");
+      unshift @c, $sudo if $sudo and !-w "$bindir/$exe$p";
       $c->_system( @c );
 
       # move away perl5.x
-      $c->_system( 'mv', "$root/inst-$p$prefix/bin/perl$ps", "$root/inst-$p$prefix/perl$ps" );
+      $c->_system( 'mv', "$root/inst-$p$prefix/bin/$exe$ps", "$root/inst-$p$prefix/$exe$ps" );
       # copy all versioned tools
       my $cmd = "$cp $root/inst-$p$prefix/bin/* $bindir/";
-      $cmd = "$sudo $cmd" if $sudo and !-w "$bindir/perl$p";
+      $cmd = "$sudo $cmd" if $sudo and !-w "$bindir/$exe$p";
       $c->_cp_sudo( $cmd );
       # move back perl5.x
-      $c->_system( 'mv', "$root/inst-$p$prefix/perl$ps", "$root/inst-$p$prefix/bin/perl$ps" );
+      $c->_system( 'mv', "$root/inst-$p$prefix/$exe$ps", "$root/inst-$p$prefix/bin/$exe$ps" );
     } else {
-      for (qw(cpan perldoc pod2man perlbug)) {
+      for ('cpan', 'pod2man', "${exe}doc", "${exe}bug") {
 	my @c = ($cp, "$root/inst-$p$prefix/bin/$_$ps","$bindir/");
-	unshift @c, $sudo if $sudo and !-w "$bindir/perl$p";
+	unshift @c, $sudo if $sudo and !-w "$bindir/$exe$p";
 	$c->_cp_sudo( @c );
       }
     }
@@ -1926,13 +1929,13 @@ EOP
   }
 
   chdir $cwd;
-  $c->_set_alias($p);
+  $c->_set_alias($p, $exe);
 
   print $c->output() if $c->options->{verbose};
-  return "$bindir/perl$p faked" if $dryrun;
-  return -f "$bindir/perl$p"
-    ? "$bindir/perl$p installed"
-    : "$bindir/perl$p failed to install";
+  return "$bindir/$exe$p faked" if $dryrun;
+  return -f "$bindir/$exe$p"
+    ? "$bindir/$exe$p installed"
+    : "$bindir/$exe$p failed to install";
 }
 
 =item B<install> [ perl<version><suffix> [ from ]]

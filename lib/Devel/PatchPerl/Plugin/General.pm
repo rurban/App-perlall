@@ -15,6 +15,10 @@ be provided by Devel::PatchPerl, but are not yet.
 This list is complete:
 
     5.19.3-5: Compress::Raw::Zlib -g3 final link failed: Memory exhausted
+    5.6-5.25.0: RT #128131 Configure symbol detection with -flto
+                (backport of adec5bbf0b, a62f0e8c1a). Without it e.g.
+                setlocale_r, setproctitle and the set*ent_r functions are
+                misdetected, and the build fails.
 
 =head2 Devel::PatchPerl::Plugin::General::patchperl($class, {version,source,patchexe})
 
@@ -30,7 +34,7 @@ sub patchperl {
   my $class = shift;
   my %args = @_;
   my ($vers, $source, $patch_exe) = @args{qw(version source patchexe)};
-  for my $p ( grep { Devel::PatchPerl::_is( $_->{perl}, $vers ) } @Devel::PatchPerl::patch ) {
+  for my $p ( grep { Devel::PatchPerl::_is( $_->{perl}, $vers ) } @Devel::PatchPerl::general_patch ) {
     for my $s (@{$p->{subs}}) {
       my ($sub, @args) = @$s;
       push @args, $vers unless scalar @args;
@@ -44,25 +48,30 @@ package
   Devel::PatchPerl;
 
 use File::Copy;
-use vars '@patch';
 
-@patch = (
+# Not @Devel::PatchPerl::patch: that would clobber the core patch list
+# and the lists of the other plugins.
+our @general_patch = (
   {
     perl => [ qr/^5\.19\.[345]$/ ],
     subs => [ [ \&_patch_CompressRawZlib] ],
   },
+  {
+    perl => [ qr/^5\./ ], # content-based, a no-op if already fixed
+    subs => [ [ \&_patch_configure_csym_lto ] ],
+  },
 );
 
-sub _add_patchlevel {
+sub _add_patchlevel_general {
   my $vers = shift;
   my $line = shift;
   my $success;
   File::Copy::cp("patchlevel.h", "patchlevel.h.orig");
   open my $in, "<", "patchlevel.h.orig" or return;
   open my $out, ">", "patchlevel.h" or return;
-  $line =~ s/"/\"/g;
-  my $qr = $] > 5.010 ? /^\s+PERL_GIT_UNPUSHED_COMMITS/
-                      : /^\tNULL$/;
+  $line =~ s/"/\\"/g;
+  # right after the first NULL in local_patches[], as patchlevel.h does
+  my $qr = qr/^\tNULL$/;
   while (my $s = <$in>) {
     print $out $s;
     if ($s =~ $qr) {
@@ -126,7 +135,30 @@ index d8c060d..aba7abc 100644
 
 END
 
-  _add_patchlevel(@_, "CPAN #88936 Compress-Raw-Zlib -g3: final link failed: Memory exhausted");
+  _add_patchlevel_general(@_, "CPAN #88936 Compress-Raw-Zlib -g3: final link failed: Memory exhausted");
+}
+
+# The csym probe in Configure checks for a symbol with
+#   int main() { if(p() && p() != (void *)main) ... }   (5.19.10-5.25.0)
+#   int main() { if(p()) ... }                            (older)
+# With -O2 -flto the compiler folds the condition to true, drops the only
+# reference to the symbol, and every symbol is "found".
+sub _patch_configure_csym_lto
+{
+  my $vers = shift;
+  open my $in, "<", "Configure" or die "Configure: $!\n";
+  my $src = do { local $/; <$in> };
+  close $in;
+  my $n = $src =~ s/int main\(\) \{ if\(p\(\)(?: && p\(\) != \(void \*\)main)?\) return\(0\); else return\(1\); \}/int main(int argc, char **argv) { if(p() && p() != (void *)argv[0]) return(0); else return(1); }/g;
+  return unless $n;
+  my $mode = (stat "Configure")[2];
+  chmod $mode | 0200, "Configure";
+  open my $out, ">", "Configure" or die "Configure: $!\n";
+  print $out $src;
+  close $out;
+  chmod $mode, "Configure";
+  print STDERR "patched Configure: csym -flto symbol detection\n";
+  _add_patchlevel_general($vers, "RT #128131 fix Configure symbol detection with -flto");
 }
 
 1;

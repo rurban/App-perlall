@@ -1450,10 +1450,12 @@ sub _build {
     elsif (!$is_cperl) {
       Devel::PatchPerl::patch_source($ps) unless $dryrun;
     }
-    if ($ps =~ /^5\.19\.[3456789]/ and $debug) {
-      local $ENV{PERL5_PATCHPERL_PLUGIN} = 'Devel::PatchPerl::Plugin::General';
-      $c->_log('',"Devel::PatchPerl::patch_source($ps) General");
-      Devel::PatchPerl::patch_source($ps) unless $dryrun;
+    # General build fixes, e.g. Configure -flto symbol detection.
+    # Called directly: a 2nd patch_source would re-run the core patches.
+    $c->_log('',"Devel::PatchPerl::Plugin::General->patchperl($ps)");
+    unless ($dryrun) {
+      require Devel::PatchPerl::Plugin::General;
+      Devel::PatchPerl::Plugin::General->patchperl(version => $ps, source => '.');
     }
     if ($ps =~ /^5\.6\.2/) {
       $c->_log('',"patch to use 5.8.0 lib/File/Find.pm");

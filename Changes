@@ -1,5 +1,15 @@
 -*- change-log -*-
 
+0.53    2026-12-16
+        * build: fix Configure symbol detection with -flto (RT #128131): the
+          General patch plugin backports the csym probe fix to perl < 5.24.1,
+          and is now applied to all builds. Fixes e.g. misdetected setlocale_r.
+        * build: add -Accflags=-std=gnu17 for perls older than 5.42 (gcc 15
+          defaults to C23).
+        * build: fix tarball builds (inverted wget, tar, mkdir checks) and
+          the -asan suffix (double-quoted -Doptimize, ldflags).
+        * build --install: retry a failed cp with sudo.
+
 0.52    2026-12-07
         * Support the App::Rad git master (unreleased App::Rad::Parser rewrite)
           besides the CPAN release, require App::Rad 1.05.

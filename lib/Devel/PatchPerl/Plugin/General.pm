@@ -20,6 +20,9 @@ This list is complete:
                 (backport of adec5bbf0b, a62f0e8c1a). Without it e.g.
                 setlocale_r, setproctitle and the set*ent_r functions are
                 misdetected, and the build fails.
+    5.x:        SDBM_File: no own malloc and free declarations in
+                sdbm.c, which conflict with stdlib.h with gcc >= 14
+                (C23).
 
 =head2 Devel::PatchPerl::Plugin::General::patchperl($class, {version,source,patchexe})
 
@@ -60,6 +63,10 @@ our @general_patch = (
   {
     perl => [ qr/^5\./ ], # content-based, a no-op if already fixed
     subs => [ [ \&_patch_configure_csym_lto ] ],
+  },
+  {
+    perl => [ qr/^5\./ ], # content-based, a no-op if already fixed
+    subs => [ [ \&_patch_sdbm_malloc ] ],
   },
 );
 
@@ -160,6 +167,29 @@ sub _patch_configure_csym_lto
   chmod $mode, "Configure";
   print STDERR "patched Configure: csym -flto symbol detection\n";
   _add_patchlevel_general($vers, "RT #128131 fix Configure symbol detection with -flto");
+}
+
+# sdbm.c declares malloc and free itself, as char *malloc(size_t) and
+# int free(char *) with the old Malloc_t and Free_t, which conflicts with
+# stdlib.h: an error with gcc >= 14.
+sub _patch_sdbm_malloc
+{
+  my $vers = shift;
+  my $file = -f "ext/SDBM_File/sdbm.c" ? "ext/SDBM_File/sdbm.c"
+           : -f "ext/SDBM_File/sdbm/sdbm.c" ? "ext/SDBM_File/sdbm/sdbm.c" : return;
+  open my $in, "<", $file or die "$file: $!\n";
+  my $src = do { local $/; <$in> };
+  close $in;
+  my $n = $src =~ s/^extern Malloc_t malloc\(MEM_SIZE\);\n^extern Free_t free\(Malloc_t\);\n//m;
+  return unless $n;
+  my $mode = (stat $file)[2];
+  chmod $mode | 0200, $file;
+  open my $out, ">", $file or die "$file: $!\n";
+  print $out $src;
+  close $out;
+  chmod $mode, $file;
+  print STDERR "patched $file: no own malloc and free declarations\n";
+  _add_patchlevel_general($vers, "SDBM_File: no own malloc and free declarations");
 }
 
 1;

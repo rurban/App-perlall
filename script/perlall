@@ -1178,7 +1178,7 @@ sub build
   my $from = shift @args ; # might be empty
   my $ps = _numonly($p);
   my ($suffix) = $p =~ /5\.\d\d?\.\d\d?(.+)$/;
-  my ($gitsuffix, $nosuffix);
+  my $gitsuffix;
 
   unless ($from) { # XXX git only at first
     if ($cperl and $ps =~ /^5\./ and -d $c->config->{'cdcperl'}) {
@@ -1195,7 +1195,6 @@ sub build
           if "5.$v.$sv" ne $ps;
         $c->_log(1, "no tag $from, building cperl master");
         $from = 'master';
-        $nosuffix = 1;
       }
     } elsif ($ps =~ /^5\./ and -d $c->config->{'perl-git'}) {
       $from = $c->_older($ps,"5.11.0") ? "perl-$ps" : "v$ps";
@@ -1246,7 +1245,7 @@ sub build
   # XXX build perl5.15.5d-nt-blead-clang blead
   # => gitsuffix=d-nt-blead-clang
   # p as --as
-  if (!$gitsuffix and !$nosuffix and $from and $from !~ /^(c?perl-|v)5\./) {
+  if (!$gitsuffix and $from and $from !~ /^(c?perl-|v)5\./) {
     $gitsuffix = $from if !$gitsuffix and $from !~ /^(perl-|v)5\./;
     if ($gitsuffix =~ /^[a-f0-9]{5,24}$/) {
       $gitsuffix = "@".substr($gitsuffix,0,6);
@@ -1268,7 +1267,8 @@ sub build
 	return $result;
       }
       my $srcdir = $cperl ? $c->config->{'cdcperl'} : $c->config->{'perl-git'};
-      if ($gitsuffix =~ /^blead/ and !$dryrun and -d "$srcdir/.git") {
+      if (($gitsuffix =~ /^blead/ or ($cperl and $gitsuffix =~ /^master/))
+          and !$dryrun and -d "$srcdir/.git") {
 	$gitsuffix = substr(`GIT_DIR=$srcdir/.git git rev-parse $gitsuffix`,0,8);
       }
       unless ($p =~ /@/) {

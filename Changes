@@ -1,5 +1,9 @@
 -*- change-log -*-
 
+0.55    2026-12-23
+	* install: support cperl executables.
+	* General patch plugin: SDBM_File without own malloc and free declarations.
+	* build: fix cperl builds.
 0.54    2026-12-16
 	* add a $Devel::PatchPerl::Plugin::Compiler::VERSION
 	  The +$B::VERSION = in the patch string confused pause.

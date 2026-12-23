@@ -1059,6 +1059,7 @@ More special perl suffix rules:
   -cpi   clang-cps -fcpi
   -cow  -DPERL_NEW_COPY_ON_WRITE
   -mad  -Dmad
+  -nolto strip -flto* flags from the merged system perl ccflags and ldflags
 
 C<-Dmksymlinks> is used for blead, unless the option C<--link> is
 specified.
@@ -1230,7 +1231,7 @@ sub build
   } else { # check implicit --as
     # normalize suffix
     my ($suffix_as) = $suffix =~
-        /^d?(?:-nt|thr)?(?:-clang|-tsan|-asan|-msan|-mad|-cow)?(?:@.+)?(.*)$/;
+        /^d?(?:-nt|thr)?(?:-clang|-tsan|-asan|-msan|-mad|-cow)?(?:-nolto)?(?:@.+)?(.*)$/;
     if ($suffix_as) { # 5.15.5d-nt-git-clang => -git-clang
       $gitsuffix = $suffix_as;
       $c->debug("implicit --as suffix $gitsuffix");
@@ -1318,6 +1319,10 @@ sub _build {
   my $ithreads = $suffix !~ /^d?-nt[^a-z]?/;
   my ($archsuffix) = $suffix =~ /d?(?:-nt|-m[^a-z]?|thr)(.+)$/;
   my ($asan, $cc);
+  # drop the template perl's LTO flags, e.g. Fedora -flto=auto -ffat-lto-objects
+  my $nolto = $suffix =~ /-nolto/;
+  # also for threaded perls without -nt, which have no other archsuffix
+  $archsuffix .= "-nolto" if $nolto and ($archsuffix // '') !~ /-nolto/;
   if ($suffix =~ /-mad/) {
     push @{$c->options->{D}}, "mad=y";
   }
@@ -1583,6 +1588,8 @@ sub _build {
 	  if ($d eq 'A') {
 	    for my $v ($tryargs =~ m/-A$f=(.+?) /g) {
 	      $v =~ s/\\ / /g;
+	      $v =~ s/\s*-f\S*lto\S*//g if $nolto;
+	      next unless $v =~ /\S/;
 	      $c->debug("-$d$f=$v") if $v;
 	      #$v =~ s/([^\\]) /$1\\ /g;
 	      push @conf, "-$d$f='$v'";
@@ -1607,6 +1614,7 @@ sub _build {
               # distro hardening policy, e.g. Fedora -Werror=format-security,
               # breaks the build of older perls and cperl
               $v =~ s/\s*-Werror=\S+//g if $f eq 'ccflags';
+              $v =~ s/\s*-f\S*lto\S*//g if $nolto;
               $c->debug("-$d$f=$v");
               #$v =~ s/([^\\]) /$1\ /g;
               push @conf, "-$d$f='$v'";

@@ -18,11 +18,8 @@ SKIP: {
   $c = qx{ $X script/perlall --help $redir };
   like( $c, qr/^Available Commands:/m, "--help" );
 
- TODO: {
-    local $TODO = 'Pod::Usage fails to page on some debian boxes' if $^O eq 'linux';
-    $c = qx{ $X script/perlall -v help $redir };
-    like( $c, qr/This is shell-script syntax with ENV vars/m, "-v help" );
-    $c = qx{ $X script/perlall -v --help $redir };
-    like( $c, qr/This is shell-script syntax with ENV vars/m, "-v --help" );
-  }
+  $c = qx{ $X script/perlall -v help $redir };
+  like( $c, qr/This is shell-script syntax with ENV vars/m, "-v help" );
+  $c = qx{ $X script/perlall -v --help $redir };
+  like( $c, qr/This is shell-script syntax with ENV vars/m, "-v --help" );
 }

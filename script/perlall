@@ -1626,6 +1626,11 @@ sub _build {
       last;
     }
   }
+  # cperl's Configure probes and adds its own -flto=4 -DLTO, unless -ULTO
+  if ($nolto) {
+    push @conf, "-Accflags=-ULTO"
+      unless grep { s/^(-Dccflags=')/$1-ULTO / } @conf;
+  }
   # https://www.socialtext.net/perl5/installing_perl_on_os_x
   if ($ps =~ /^5\.6\.2/ and $^O =~ /darwin|bsd|dragon/) {
     push @conf, "-Dd_Gconvert=sprintf";

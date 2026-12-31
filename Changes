@@ -1,5 +1,10 @@
 -*- change-log -*-
 
+0.56    2026-12-31
+	* build: add -nolto option, strip -flto* flags from system perl ccflags and ldflags,
+	  also -ULTO for cperl.
+	* build: expand cperl master to short git hash like blead.
+	* t/07-help.t: remove TODO, -v help tests pass now.
 0.55    2026-12-23
 	* install: support cperl executables.
 	* General patch plugin: SDBM_File without own malloc and free declarations.

@@ -1,6 +1,6 @@
 package Devel::PatchPerl::Plugin::Asan;
 use base 'Devel::PatchPerl';
-our $VERSION = '0.56';
+our $VERSION = '1.0';
 
 =head1 NAME
 

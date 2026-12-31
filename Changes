@@ -1,5 +1,7 @@
 -*- change-log -*-
 
+1.0     2026-12-31
+	* Release 1.0, no functional changes since 0.56.
 0.56    2026-12-31
 	* build: add -nolto option, strip -flto* flags from system perl ccflags and ldflags,
 	  also -ULTO for cperl.
